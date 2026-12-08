@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PixChat</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background: #0f172a; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+  .phone {
+    width: 100%; max-width: 400px; height: 100vh; max-height: 760px;
+    background: #fff; overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5); position: relative;
+  }
+  @media (min-width: 500px) { .phone { border-radius: 28px; } }
+
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* LOGIN */
+  .login { padding: 48px 28px; justify-content: center; background: linear-gradient(160deg, #6366f1 0%, #a855f7 100%); color: #fff; }
+  .login-logo { width: 68px; height: 68px; margin: 0 auto 20px; background: rgba(255,255,255,.18); border-radius: 20px; display: flex; align-items: center; justify-content: center; }
+  .login h1 { font-size: 32px; text-align: center; margin-bottom: 6px; letter-spacing: -.5px; }
+  .login .tagline { text-align: center; opacity: .85; margin-bottom: 36px; font-size: 14px; }
+  .login label { font-size: 12px; opacity: .85; display: block; margin-bottom: 6px; font-weight: 600; letter-spacing: .3px; }
+  .login input { width: 100%; padding: 14px 16px; border: 2px solid transparent; border-radius: 12px; font-size: 15px; margin-bottom: 16px; outline: none; background: rgba(255,255,255,.95); color: #1e293b; }
+  .login input:focus { border-color: #1e1b4b; }
+  .login button { width: 100%; padding: 15px; border: none; border-radius: 12px; background: #1e1b4b; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .2s; }
+  .login button:hover:not(:disabled) { background: #312e81; }
+  .login button:disabled { opacity: .6; cursor: not-allowed; }
+  .login .hint { text-align: center; font-size: 12px; margin-top: 20px; opacity: .7; line-height: 1.5; }
+
+  /* OTP */
+  .otp { padding: 48px 28px; justify-content: center; background: #fff; }
+  .otp h2 { font-size: 22px; text-align: center; margin-bottom: 8px; color: #1e293b; }
+  .otp p { text-align: center; color: #64748b; font-size: 14px; margin-bottom: 28px; line-height: 1.5; }
+  .otp p b { color: #6366f1; }
+  .otp input { width: 100%; padding: 16px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 22px; text-align: center; letter-spacing: 6px; outline: none; margin-bottom: 16px; font-weight: 600; }
+  .otp input:focus { border-color: #6366f1; }
+  .otp button { width: 100%; padding: 15px; border: none; border-radius: 12px; background: #6366f1; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .otp button:hover { background: #4f46e5; }
+  .otp button:disabled { opacity: .6; cursor: not-allowed; }
+  .otp .back { margin-top: 12px; background: transparent; color: #6366f1; }
+
+  /* CHAT */
+  .header { background: #6366f1; color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .header .avatar { width: 40px; height: 40px; border-radius: 50%; background: #a855f7; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0; }
+  .header .info { flex: 1; min-width: 0; }
+  .header .info h3 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .header .info small { font-size: 11px; opacity: .85; }
+  .header button { background: transparent; border: none; color: #fff; cursor: pointer; padding: 6px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .header button:hover { background: rgba(255,255,255,.15); }
+
+  .messages { flex: 1; overflow-y: auto; padding: 16px; background: #f1f5f9; scroll-behavior: smooth; }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #94a3b8; text-align: center; padding: 20px; }
+  .empty svg { margin-bottom: 12px; opacity: .5; }
+  .empty p { font-size: 14px; }
+
+  .msg { margin-bottom: 10px; display: flex; align-items: flex-end; gap: 6px; }
+  .msg.me { justify-content: flex-end; }
+  .msg .msg-avatar { width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; }
+  .bubble { max-width: 72%; padding: 9px 13px; border-radius: 16px; background: #fff; font-size: 14px; word-wrap: break-word; box-shadow: 0 1px 2px rgba(0,0,0,.06); position: relative; }
+  .msg.me .bubble { background: #6366f1; color: #fff; border-bottom-right-radius: 4px; }
+  .msg.other .bubble { border-bottom-left-radius: 4px; }
+  .bubble .sender { font-size: 11px; font-weight: 700; color: #6366f1; margin-bottom: 3px; }
+  .bubble img { max-width: 100%; border-radius: 10px; display: block; margin: 2px 0; cursor: pointer; }
+  .bubble .time { display: block; font-size: 10px; opacity: .6; margin-top: 4px; text-align: right; }
+
+  .input-bar { display: flex; padding: 10px 12px; background: #fff; gap: 8px; border-top: 1px solid #e2e8f0; align-items: center; flex-shrink: 0; }
+  .input-bar .icon-btn { cursor: pointer; background: #f1f5f9; border: none; padding: 0; width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #6366f1; transition: background .15s; }
+  .input-bar .icon-btn:hover { background: #e2e8f0; }
+  .input-bar input[type=text] { flex: 1; padding: 12px 16px; border: 1px solid #e2e8f0; border-radius: 22px; outline: none; font-size: 14px; min-width: 0; }
+  .input-bar input[type=text]:focus { border-color: #6366f1; }
+  .input-bar .send-btn { background: #6366f1; color: #fff; border: none; width: 42px; height: 42px; border-radius: 50%; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: background .15s; }
+  .input-bar .send-btn:hover { background: #4f46e5; }
+  input[type=file] { display: none; }
+
+  .toast { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 100; white-space: nowrap; max-width: 90%; text-align: center; }
+  .toast.show { opacity: 1; }
+
+  .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; z-index: 999; padding: 20px; }
+  .lightbox.active { display: flex; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+  .lightbox .close { position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,.15); border: none; color: #fff; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+
+<div class="phone">
+
+  <!-- LOGIN -->
+  <div id="loginScreen" class="screen active login">
+    <div class="login-logo">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+        <circle cx="12" cy="13" r="4"/>
+      </svg>
+    </div>
+    <h1>PixChat</h1>
+    <p class="tagline">Chat & kirim foto dengan mudah</p>
+
+    <label>Nama Kamu</label>
+    <input type="text" id="nameInput" placeholder="Contoh: Budi" autocomplete="name">
+
+    <label>Nomor HP</label>
+    <input type="tel" id="phoneInput" placeholder="08123456789" autocomplete="tel">
+
+    <button id="sendOtpBtn" onclick="sendOtp()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </svg>
+      Kirim Kode OTP
+    </button>
+    <p class="hint">Kode OTP akan dikirim via SMS.<br>Nomor test bisa dilihat di Firebase Console.</p>
+  </div>
+
+  <!-- OTP -->
+  <div id="otpScreen" class="screen otp">
+    <h2>Verifikasi OTP</h2>
+    <p>Masukkan 6 digit kode yang dikirim ke<br><b id="otpPhoneLabel">-</b></p>
+    <input type="tel" id="otpInput" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code">
+    <button id="verifyBtn" onclick="verifyOtp()">Verifikasi</button>
+    <button class="back" onclick="backToLogin()">Ganti Nomor</button>
+  </div>
+
+  <!-- CHAT -->
+  <div id="chatScreen" class="screen">
+    <div class="header">
+      <div class="avatar" id="userAvatar">?</div>
+      <div class="info">
+        <h3>Ruang Publik PixChat</h3>
+        <small id="userPhone">-</small>
+      </div>
+      <button onclick="logout()" title="Keluar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="empty" id="emptyState">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <p>Belum ada pesan. Mulai obrolan!</p>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <label for="fileInput" class="icon-btn" title="Kirim foto">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+        </svg>
+      </label>
+      <input type="file" id="fileInput" accept="image/*" onchange="sendPhoto(this)">
+      <input type="text" id="textInput" placeholder="Tulis pesan..." onkeypress="if(event.key==='Enter')sendText()">
+      <button class="send-btn" onclick="sendText()" title="Kirim">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <!-- ✅ WAJIB untuk reCAPTCHA invisible -->
+  <div id="recaptcha-container"></div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <button class="close" onclick="closeLightbox(event, true)">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  </button>
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, limit }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+/* ============================================
+   ⚠️ GANTI DENGAN CONFIG FIREBASE KAMU
+   Firebase Console → Project Settings → Your apps
+   ============================================ */
+const firebaseConfig = {
+  apiKey: "ISI_API_KEY",
+  authDomain: "ISI_AUTH_DOMAIN",
+  projectId: "ISI_PROJECT_ID",
+  storageBucket: "ISI_STORAGE_BUCKET",
+  messagingSenderId: "ISI_SENDER_ID",
+  appId: "ISI_APP_ID"
+};
+
+const app     = initializeApp(firebaseConfig);
+const auth    = getAuth(app);
+const db      = getFirestore(app);
+const storage = getStorage(app);
+
+// Set true HANYA untuk testing pakai nomor test Firebase
+const USE_TEST_NUMBER = false; // ganti true kalau pakai nomor test
+if (USE_TEST_NUMBER) auth.settings.appVerificationDisabledForTesting = true;
+
+const CHAT_ROOM = "public";
+
+/* ============================================
+   ELEMEN
+   ============================================ */
+const screens = {
+  login: document.getElementById('loginScreen'),
+  otp:   document.getElementById('otpScreen'),
+  chat:  document.getElementById('chatScreen')
+};
+const messagesEl = document.getElementById('messages');
+const emptyState = document.getElementById('emptyState');
+const toastEl    = document.getElementById('toast');
+
+let confirmationResult = null;
+let currentUser = null;
+let unsubMessages = null;
+let recaptchaVerifier = null;
+
+/* ============================================
+   HELPERS
+   ============================================ */
+function showScreen(name) {
+  Object.values(screens).forEach(s => s.classList.remove('active'));
+  screens[name].classList.add('active');
+}
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toastEl.classList.remove('show'), 2800);
+}
+
+function avatarColor(str) {
+  const colors = ['#6366f1','#a855f7','#ec4899','#f59e0b','#10b981','#3b82f6','#ef4444'];
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = str.charCodeAt(i) + ((h << 5) - h);
+  return colors[Math.abs(h) % colors.length];
+}
+
+function toE164(raw) {
+  let n = raw.replace(/\D/g, '');
+  if (n.startsWith('0')) n = '62' + n.slice(1);
+  if (!n.startsWith('62')) n = '62' + n;
+  return '+' + n;
+}
+
+function firebaseErrorMsg(code) {
+  const map = {
+    'auth/invalid-phone-number': 'Nomor HP tidak valid',
+    'auth/too-many-requests': 'Terlalu banyak percobaan, coba lagi nanti',
+    'auth/invalid-verification-code': 'Kode OTP salah',
+    'auth/code-expired': 'Kode OTP kadaluarsa',
+    'auth/captcha-check-failed': 'Verifikasi reCAPTCHA gagal',
+    'auth/quota-exceeded': 'Kuota SMS habis',
+    'auth/network-request-failed': 'Koneksi internet bermasalah',
+    'permission-denied': 'Akses ditolak. Cek Firestore Rules',
+    'storage/unauthorized': 'Tidak punya akses upload. Cek Storage Rules',
+    'storage/canceled': 'Upload dibatalkan'
+  };
+  return map[code] || code || 'Terjadi kesalahan';
+}
+
+/* ============================================
+   LOGIN — KIRIM OTP
+   ============================================ */
+window.sendOtp = async function () {
+  const name  = document.getElementById('nameInput').value.trim();
+  const phone = document.getElementById('phoneInput').value.trim();
+
+  if (!name) { toast('Masukkan nama kamu'); return; }
+  if (phone.replace(/\D/g, '').length < 9) { toast('Nomor HP tidak valid'); return; }
+
+  const btn = document.getElementById('sendOtpBtn');
+  btn.disabled = true;
+
+  try {
+    // Simpan nama di localStorage (bukan sessionStorage) agar tetap ada setelah refresh
+    localStorage.setItem('pixchat_name', name);
+
+    const e164 = toE164(phone);
+    document.getElementById('otpPhoneLabel').textContent = e164;
+
+    // ✅ Inisialisasi recaptcha pakai container div
+    if (!recaptchaVerifier) {
+      recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        size: 'invisible',
+        callback: () => {}
+      });
+    }
+    await recaptchaVerifier.render();
+
+    confirmationResult = await signInWithPhoneNumber(auth, e164, recaptchaVerifier);
+    showScreen('otp');
+    toast('Kode OTP terkirim');
+  } catch (err) {
+    console.error(err);
+    toast('Gagal kirim OTP: ' + firebaseErrorMsg(err.code));
+    // Reset verifier agar bisa coba lagi
+    if (recaptchaVerifier) {
+      try { recaptchaVerifier.clear(); } catch(_) {}
+      recaptchaVerifier = null;
+    }
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+/* ============================================
+   VERIFIKASI OTP
+   ============================================ */
+window.verifyOtp = async function () {
+  const code = document.getElementById('otpInput').value.trim();
+  if (code.length !== 6) { toast('Masukkan 6 digit kode'); return; }
+  if (!confirmationResult) { toast('Sesi OTP habis, ulangi'); return; }
+
+  const btn = document.getElementById('verifyBtn');
+  btn.disabled = true;
+
+  try {
+    await confirmationResult.confirm(code);
+    // onAuthStateChanged akan lanjut ke chat
+  } catch (err) {
+    console.error(err);
+    toast('Verifikasi gagal: ' + firebaseErrorMsg(err.code));
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+window.backToLogin = function () {
+  showScreen('login');
+  document.getElementById('otpInput').value = '';
+  confirmationResult = null;
+  if (recaptchaVerifier) {
+    try { recaptchaVerifier.clear(); } catch(_) {}
+    recaptchaVerifier = null;
+  }
+};
+
+/* ============================================
+   AUTH STATE
+   ============================================ */
+onAuthStateChanged(auth, user => {
+  if (user) {
+    currentUser = user;
+    const name = localStorage.getItem('pixchat_name') || 'User';
+    const avatarEl = document.getElementById('userAvatar');
+    avatarEl.textContent = name[0].toUpperCase();
+    avatarEl.style.background = avatarColor(user.uid);
+    document.getElementById('userPhone').textContent = user.phoneNumber || '';
+
+    showScreen('chat');
+    // Delay sedikit biar rules siap
+    setTimeout(listenMessages, 100);
+  } else {
+    currentUser = null;
+    if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+    messagesEl.innerHTML = '';
+    showScreen('login');
+  }
+});
+
+/* ============================================
+   KIRIM PESAN TEKS
+   ============================================ */
+window.sendText = async function () {
+  const input = document.getElementById('textInput');
+  const text = input.value.trim();
+  if (!text) return;
+  if (!currentUser) { toast('Silakan login dulu'); return; }
+
+  input.value = '';
+  try {
+    await addDoc(collection(db, 'rooms', CHAT_ROOM, 'messages'), {
+      type: 'text',
+      content: text,
+      uid: currentUser.uid,
+      name: localStorage.getItem('pixchat_name') || 'User',
+      createdAt: serverTimestamp()
+    });
+  } catch (err) {
+    console.error(err);
+    toast('Gagal kirim pesan: ' + firebaseErrorMsg(err.code));
+  }
+};
+
+/* ============================================
+   KIRIM FOTO
+   ============================================ */
+window.sendPhoto = async function (inputEl) {
+  const file = inputEl.files[0];
+  inputEl.value = '';
+  if (!file) return;
+  if (!currentUser) { toast('Silakan login dulu'); return; }
+  if (!file.type.startsWith('image/')) { toast('Pilih file gambar'); return; }
+  if (file.size > 5 * 1024 * 1024) { toast('Maksimal 5MB'); return; }
+
+  toast('Mengunggah foto...');
+  try {
+    const path = `chat/${CHAT_ROOM}/${currentUser.uid}/${Date.now()}_${file.name}`;
+    const storageRef = ref(storage, path);
+    await uploadBytes(storageRef, file);
+    const url = await getDownloadURL(storageRef);
+
+    await addDoc(collection(db, 'rooms', CHAT_ROOM, 'messages'), {
+      type: 'image',
+      content: url,
+      uid: currentUser.uid,
+      name: localStorage.getItem('pixchat_name') || 'User',
+      createdAt: serverTimestamp()
+    });
+    toast('Foto terkirim');
+  } catch (err) {
+    console.error(err);
+    toast('Gagal unggah foto: ' + firebaseErrorMsg(err.code));
+  }
+};
+
+/* ============================================
+   LISTEN PESAN REALTIME
+   ============================================ */
+function listenMessages() {
+  if (unsubMessages) unsubMessages();
+
+  const q = query(
+    collection(db, 'rooms', CHAT_ROOM, 'messages'),
+    orderBy('createdAt', 'asc'),
+    limit(200)
+  );
+
+  unsubMessages = onSnapshot(q, snapshot => {
+    messagesEl.innerHTML = '';
+    if (snapshot.empty) {
+      messagesEl.appendChild(emptyState);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    snapshot.forEach(doc => frag.appendChild(renderMessage(doc.data())));
+    messagesEl.appendChild(frag);
+
+    requestAnimationFrame(() => {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
+  }, err => {
+    console.error(err);
+    toast('Gagal memuat pesan: ' + firebaseErrorMsg(err.code));
+  });
+}
+
+/* ============================================
+   RENDER SATU PESAN
+   ============================================ */
+function renderMessage(msg) {
+  const isMe = currentUser && msg.uid === currentUser.uid;
+  const wrapper = document.createElement('div');
+  wrapper.className = 'msg ' + (isMe ? 'me' : 'other');
+
+  if (!isMe) {
+    const av = document.createElement('div');
+    av.className = 'msg-avatar';
+    av.style.background = avatarColor(msg.uid || 'x');
+    av.textContent = (msg.name || 'U')[0].toUpperCase();
+    wrapper.appendChild(av);
+  }
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+
+  if (!isMe && msg.name) {
+    const sender = document.createElement('div');
+    sender.className = 'sender';
+    sender.textContent = msg.name;
+    bubble.appendChild(sender);
+  }
+
+  if (msg.type === 'image') {
+    const img = document.createElement('img');
+    img.src = msg.content;
+    img.alt = 'foto';
+    img.loading = 'lazy';
+    img.onclick = () => openLightbox(msg.content);
+    bubble.appendChild(img);
+  } else {
+    bubble.appendChild(document.createTextNode(msg.content || ''));
+  }
+
+  const time = document.createElement('small');
+  time.className = 'time';
+  if (msg.createdAt && msg.createdAt.toDate) {
+    time.textContent = msg.createdAt.toDate().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  }
+  bubble.appendChild(time);
+
+  wrapper.appendChild(bubble);
+  return wrapper;
+}
+
+/* ============================================
+   LIGHTBOX
+   ============================================ */
+window.openLightbox = function (url) {
+  document.getElementById('lightboxImg').src = url;
+  document.getElementById('lightbox').classList.add('active');
+};
+window.closeLightbox = function (e, force) {
+  if (force || e.target.id === 'lightbox') {
+    document.getElementById('lightbox').classList.remove('active');
+  }
+};
+
+/* ============================================
+   LOGOUT
+   ============================================ */
+window.logout = async function () {
+  if (!confirm('Keluar dari PixChat?')) return;
+  try {
+    if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+    if (recaptchaVerifier) {
+      try { recaptchaVerifier.clear(); } catch(_) {}
+      recaptchaVerifier = null;
+    }
+    await signOut(auth);
+    toast('Berhasil keluar');
+  } catch (err) {
+    console.error(err);
+    toast('Gagal keluar');
+  }
+};
+</script>
+
+</body>
+</html>
